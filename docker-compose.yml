@@ -1,0 +1,53 @@
+services:
+
+  # Service: banco de dados 
+  db:
+    # Usa a imagem oficial do PostgreSQL versão 16, baixada do Docker Hub.
+    image: postgres:16
+
+    # VALORES FIXOS AQUI - Sem depender do arquivo .env para o banco subir
+    environment:
+      - POSTGRES_DB=sgta_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+
+    # Mapeia a porta padrão do Postgres
+    ports:
+      - "5432:5432"
+
+    # Volume nomeado: os dados do banco ficam salvos fora do container.
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    # Verifica se o Postgres está realmente pronto para aceitar conexões.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d sgta_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Service: aplicação Django 
+  web:
+    # Constrói a imagem do Django usando o Dockerfile que está na pasta backend/.
+    build: ./backend
+
+    # Monta a pasta local backend/ dentro do container em /app.
+    volumes:
+      - ./backend:/app
+
+    # Mapeia a porta 8000 do container para a porta 8000 da sua máquina.
+    ports:
+      - "8000:8000"
+
+    # Carrega todas as variáveis do arquivo .env e injeta no container do Django.
+    env_file:
+      - .env
+
+    # Garante que o container "web" só sobe DEPOIS que o "db" passar no healthcheck.
+    depends_on:
+      db:
+        condition: service_healthy
+
+# Volumes nomeados 
+volumes:
+  postgres_data:
